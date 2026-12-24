@@ -1,0 +1,11 @@
+.DS_Store
+
+# Private notes and per-machine overrides
+*.local
+*.local.*
+
+# Backups and editor files
+*.bak
+*.bak-*
+*~
+*.swp

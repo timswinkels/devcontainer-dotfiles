@@ -1,0 +1,14 @@
+{
+  "ghcr.io/devcontainer-community/devcontainer-features/tree-sitter@sha256:b42ba2cfeaaeed7dfa45164d2537920fd67a4f8b3bb9389e2b242e976b416148": {},
+  "ghcr.io/devcontainers/features/python:1": {},
+  "ghcr.io/devcontainers/features/sshd:1": {},
+  "ghcr.io/jsburckhardt/devcontainer-features/delta@sha256:0aa293e020e2be51f5d5d1b0333ddce5eeae991e6d79d894d954384b1e72dae8": {},
+  "ghcr.io/jsburckhardt/devcontainer-features/fd@sha256:ad1a09751358ab1528fb2d2796170c2279dc80aa69cbdd9826fb9678ed04c30f": {},
+  "ghcr.io/jsburckhardt/devcontainer-features/fzf@sha256:d7502a05c9d9f332425ced59dcd36537774f55e4e5ad7c0ee8b45d7c5a168c4a": {},
+  "ghcr.io/jsburckhardt/devcontainer-features/glow@sha256:62ff23e23b936c28ad32300151a33cacaa552d10a29b8991a33797d42d0e0ec0": {},
+  "ghcr.io/jsburckhardt/devcontainer-features/lazygit@sha256:d75b1b6fd81dae62ca352fa6546a796324259e4b6dac3d1fd9d6abfa985d8047": {},
+  "ghcr.io/jsburckhardt/devcontainer-features/ripgrep@sha256:e24c026e6c06d7d2ccbc802ca0f788d57af6105e929f92270c206dfd8b296669": {},
+  "ghcr.io/jsburckhardt/devcontainer-features/zoxide@sha256:3c6f1dce190622c5a53f33a04bb7c0bf5dfbdf2c55603e704661986a62672d2e": {},
+  "ghcr.io/timswinkels/devcontainer-features/rex:1": {},
+  "ghcr.io/timswinkels/devcontainer-features/neovim:1": {}
+}

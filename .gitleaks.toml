@@ -1,0 +1,22 @@
+# This repo is public: refuse secrets and personal data. Used by the hooks in .githooks.
+[extend]
+useDefault = true
+
+# Only the username is captured: the default rules ignore a secret that is a whole path.
+[[rules]]
+id = "personal-home-path"
+description = "Home path that contains a username, use ~ or $HOME instead"
+regex = '''/(?:Users|home)/([A-Za-z0-9_][A-Za-z0-9._-]*)'''
+[[rules.allowlists]]
+description = "Shared folders and generic container users"
+regexTarget = "match"
+regexes = ['''^/Users/Shared[._-]*$''', '''^/home/(?:linuxbrew|vscode|node)[._-]*$''']
+
+[[rules]]
+id = "email-address"
+description = "Email address"
+regex = '''[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}'''
+[[rules.allowlists]]
+description = "Git remotes, GitHub's private addresses and co-author lines"
+regexTarget = "match"
+regexes = ['''^git@(?:github|gitlab)\.com$''', '''^noreply@(?:github|anthropic)\.com$''', '''@users\.noreply\.github\.com$''']

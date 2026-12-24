@@ -1,0 +1,23 @@
+#!/bin/sh
+# Check every commit that is about to become public, also those that skipped the commit hooks.
+. "$(dirname "$0")/common.sh"
+
+remote=$1
+while read -r _ local_sha _ _; do
+  case "$local_sha" in *[!0]*) ;; *) continue ;; esac   # all zeros: deleting a branch
+
+  # gitleaks reports success when it can't read the commits, so check that git can
+  count=$(git rev-list --count "$local_sha" --not --remotes="$remote") || block "could not list the commits to push."
+  [ "$count" -gt 0 ] || continue
+
+  for address in $(git log --format='%ae %ce' "$local_sha" --not --remotes="$remote" | tr ' ' '\n' | sort -u); do
+    check_address "$address"
+  done
+
+  git log --format=%B "$local_sha" --not --remotes="$remote" | scan stdin ||
+    block "gitleaks found a possible leak in a commit message or could not run, see above."
+
+  # -m also shows text that was added while resolving a merge
+  scan git --log-opts="-m $local_sha --not --remotes=$remote" ||
+    block "gitleaks found a possible leak or could not run, see above."
+done

@@ -1,0 +1,13 @@
+#!/bin/sh
+# Refuse a commit that contains secrets, email addresses or home paths.
+# Turn the hooks on once per clone: git config core.hooksPath .githooks
+. "$(dirname "$0")/common.sh"
+
+for who in GIT_AUTHOR_IDENT GIT_COMMITTER_IDENT; do
+  ident=$(git var "$who") || exit 1
+  address=${ident#*<}
+  check_address "${address%%>*}"
+done
+
+scan git --pre-commit --staged ||
+  block "gitleaks found a possible leak or could not run, see above."
