@@ -83,6 +83,21 @@ source ~/devcontainer-dotfiles/dc.zsh
 - Adds a small block to the container's `~/.zshrc`: the timezone of your computer, a few aliases, the ssh-agent and zoxide. The timezone is only set when the container is created. With zoxide, `cd` also jumps to folders you visited before.
 - Installs the Neovim plugins, in the versions of `nvim/lazy-lock.json`. Neovim still adds language parsers and tools the first time you open a file.
 
+## Claude skills
+
+`dc-up` can give Claude Code in the container your own skills, from a git repo with skills in `skills/<name>/` and optionally subagents in `agents/*.md`. Set its URL in `~/.zshrc`:
+
+```sh
+DC_SKILLS_REPO=git@github.com:<you>/<your skills repo>.git
+```
+
+The repo is cloned to `skills-repo` in Claude's config folder. That is `$CLAUDE_CONFIG_DIR`, or `~/.claude` if the container doesn't set it. The skills and subagents are linked from there.
+
+- **Changes you haven't pushed are not included.** After a push, run `dc-up` again to pull them. The container doesn't have to be recreated.
+- You can also edit the skills in the container, and commit and push from `skills-repo`. Push before you recreate the container, unless Claude's config folder is on a volume. `dc-up` doesn't pull while there are uncommitted changes.
+- A private repo needs an SSH URL and your ssh-agent, so it can't be cloned or pulled with `--no-agent`.
+- A skill that has the same name as one that is already there is not linked. `dc-up` warns about it.
+
 ## SSH agent
 
 **Any code in the container can use the keys in your ssh-agent**, for example to push to your repos. Use an ssh-agent that asks before each use. To keep the agent out of a container:
