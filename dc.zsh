@@ -22,15 +22,15 @@
 # core.fsmonitor, aliases, ...), so a container that can write to it gets to run code
 # wherever else that file is used, on the host or in other containers.
 #
-# Claude skills: dc-up clones them from DC_SKILLS_REPO in the container. Never mount the host's
-# own clone, for the same reason: Claude on the host follows those files too.
+# Agent skills: the agent-skills feature clones DC_SKILLS_REPO in the container. Never mount the
+# host's own clone, for the same reason: Claude on the host follows those files too.
 
 DC_REPO_DIR=${${(%):-%x}:A:h}
 # What containers clone. Set it to use a fork, or a git bundle inside the container.
 : ${DC_REPO_URL:=https://github.com/timswinkels/devcontainer-dotfiles}
 DC_SSH_SOCK=/run/host-services/ssh-auth.sock
-# DC_SKILLS_REPO: git URL of a repo with skills/<name>/SKILL.md and optionally agents/*.md, for
-# Claude Code in the container. Not set here: without it dc-up adds no skills.
+# DC_SKILLS_REPO: git URL of a repo with agent skills. Not set here: this repo is public, and
+# without it the agent-skills feature does nothing.
 
 alias dc-build='devcontainer build'
 dc-up() {
@@ -42,7 +42,7 @@ dc-up() {
   else
     mounts=(--mount "type=bind,source=$DC_SSH_SOCK,target=$DC_SSH_SOCK")
   fi
-  # install.sh writes these into the container
+  # install.sh writes these into the container, except the last one
   local -a settings
   local zone=$(readlink /etc/localtime 2>/dev/null)
   [[ $zone == */zoneinfo/?* ]] && settings+=(--remote-env "TZ=${zone#*/zoneinfo/}")
@@ -50,6 +50,7 @@ dc-up() {
   local email=$(git config --file ~/.gitconfig.local user.email 2>/dev/null)
   [[ -n $name ]] && settings+=(--remote-env "DC_GIT_NAME=$name")
   [[ -n $email ]] && settings+=(--remote-env "DC_GIT_EMAIL=$email")
+  [[ -n $DC_SKILLS_REPO ]] && settings+=(--remote-env "AGENT_SKILLS_REPO=$DC_SKILLS_REPO")
   local result
   result=$(devcontainer up \
     --dotfiles-repository "$DC_REPO_URL" \
@@ -62,7 +63,7 @@ dc-up() {
     "$@") || { print -r -- "$result"; return 1; }
   print -r -- "$result"
   _dc_sshd_local "$result"
-  _dc_claude_skills "$result"
+  _dc_ssh_agent "$result"
   _dc_rex_register "$result"
 }
 
@@ -80,56 +81,18 @@ _dc_sshd_local() {
     print -u2 "dc-up: could not limit sshd to the container itself"
 }
 
-# Clones DC_SKILLS_REPO into Claude's config folder in the container, or pulls it, and links its
-# skills and agents. That folder can hold other skills, and can be a volume: it only touches its
-# own links.
-_dc_claude_skills() {
-  [[ -n $DC_SKILLS_REPO ]] || return 0
+# The ssh-agent socket is shared by all containers, and one with another user id can take it over.
+# Give it back to this container's user, and update the skills again because that needed it.
+_dc_ssh_agent() {
   local id user
   id=$(jq -r '.containerId // empty' <<<"$1" 2>/dev/null)
   user=$(jq -r '.remoteUser // empty' <<<"$1" 2>/dev/null)
   [[ -n $id && -n $user ]] || return 0
-  docker exec -u "$user" -e "SSH_AUTH_SOCK=$DC_SSH_SOCK" -e "DC_SKILLS_REPO=$DC_SKILLS_REPO" "$id" sh -c '
-    warn() { echo "dc-up: $*" >&2; }
-    dst=${CLAUDE_CONFIG_DIR:-$HOME/.claude}
-    mkdir -p "$dst/skills" "$dst/agents" && cd "$dst" || exit 1
-    # Fail instead of waiting for a password
-    export GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="ssh -o BatchMode=yes -o ConnectTimeout=10"
-    # The same as in install.sh, for a shell that does not read ~/.zshrc
-    [ ! -S "$SSH_AUTH_SOCK" ] || [ -w "$SSH_AUTH_SOCK" ] ||
-      sudo -n chown "$(id -u)" "$SSH_AUTH_SOCK" 2>/dev/null
-
-    if [ ! -e skills-repo ]; then
-      git clone -q -- "$DC_SKILLS_REPO" skills-repo || exit 1
-    elif [ -n "$(git -C skills-repo status --porcelain)" ]; then
-      warn "$dst/skills-repo has uncommitted changes, so it is not updated"
-    else
-      git -C skills-repo remote set-url origin "$DC_SKILLS_REPO"
-      git -C skills-repo pull -q --ff-only || warn "could not update $dst/skills-repo"
-    fi
-
-    # Skills that are gone from the repo
-    for link in skills/* agents/*.md; do
-      case $(readlink "$link") in
-        ../skills-repo/*) [ -e "$link" ] || rm "$link" ;;
-      esac
-    done
-    n=0
-    for item in skills-repo/skills/*/ skills-repo/agents/*.md; do
-      [ -e "$item" ] || continue
-      item=${item%/}
-      link=${item#skills-repo/}
-      if [ "$(readlink "$link")" != "../$item" ]; then
-        if [ -e "$link" ] || [ -L "$link" ]; then
-          warn "$dst/$link already exists, so the one from the repo is not used"
-          continue
-        fi
-        ln -s "../$item" "$link" || continue
-      fi
-      n=$((n + 1))
-    done
-    echo "Claude: $n skills and agents from $dst/skills-repo ($(git -C skills-repo log -1 --format="%h %s"))"' ||
-    print -u2 "dc-up: could not get the Claude skills from $DC_SKILLS_REPO"
+  docker exec -u "$user" -e "SSH_AUTH_SOCK=$DC_SSH_SOCK" -e "AGENT_SKILLS_REPO=$DC_SKILLS_REPO" "$id" sh -c '
+    [ -S "$SSH_AUTH_SOCK" ] && [ ! -w "$SSH_AUTH_SOCK" ] || exit 0
+    sudo -n chown "$(id -u)" "$SSH_AUTH_SOCK" || exit 1
+    ! command -v agent-skills-update >/dev/null || agent-skills-update' ||
+    print -u2 "dc-up: no access to the ssh-agent in the container"
 }
 
 # Rex: the rex and sshd features (features.json) run a Rex server in the

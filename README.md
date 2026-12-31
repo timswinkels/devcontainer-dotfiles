@@ -64,7 +64,7 @@ dc-up --remove-existing-container
 
 ## What dc-up adds
 
-**Tools**, as the dev container features listed in `features.json`. Edit that file to change them. The install scripts of most are pinned to an exact build; `devcontainer features info manifest <feature>:1` shows the current one. `python`, `sshd`, `rex` and `neovim` follow major version 1. The tools themselves are the newest release at the moment the image is built.
+**Tools**, as the dev container features listed in `features.json`. Edit that file to change them. The install scripts of most are pinned to an exact build; `devcontainer features info manifest <feature>:1` shows the current one. `python`, `sshd`, `rex`, `neovim` and `agent-skills` follow major version 1. The tools themselves are the newest release at the moment the image is built.
 
 **Config**, by cloning this repo from GitHub inside the container and running `install.sh`. **Changes you haven't pushed are not included**, and neither are other branches than the default one. Edits to `dc.zsh`, `features.json` and `ssh_config` do work without pushing, because those are read from your own clone.
 
@@ -83,20 +83,18 @@ source ~/devcontainer-dotfiles/dc.zsh
 - Adds a small block to the container's `~/.zshrc`: the timezone of your computer, a few aliases, the ssh-agent and zoxide. The timezone is only set when the container is created. With zoxide, `cd` also jumps to folders you visited before.
 - Installs the Neovim plugins, in the versions of `nvim/lazy-lock.json`. Neovim still adds language parsers and tools the first time you open a file.
 
-## Claude skills
+## Agent skills
 
-`dc-up` can give Claude Code in the container your own skills, from a git repo with skills in `skills/<name>/` and optionally subagents in `agents/*.md`. Set its URL in `~/.zshrc`:
+To get your own agent skills in every container, put them in a git repo and set its URL in `~/.zshrc`:
 
 ```sh
 DC_SKILLS_REPO=git@github.com:<you>/<your skills repo>.git
 ```
 
-The repo is cloned to `skills-repo` in Claude's config folder. That is `$CLAUDE_CONFIG_DIR`, or `~/.claude` if the container doesn't set it. The skills and subagents are linked from there.
+The [`agent-skills`](https://github.com/timswinkels/devcontainer-features/tree/main/src/agent-skills) feature clones the repo in the container and links the skills. `features.json` also turns on the files for Claude Code, such as subagents and `CLAUDE.md`. Its page has the layout of the repo and the options for other agents.
 
 - **Changes you haven't pushed are not included.** After a push, run `dc-up` again to pull them. The container doesn't have to be recreated.
-- You can also edit the skills in the container, and commit and push from `skills-repo`. Push before you recreate the container, unless Claude's config folder is on a volume. `dc-up` doesn't pull while there are uncommitted changes.
 - A private repo needs an SSH URL and your ssh-agent, so it can't be cloned or pulled with `--no-agent`.
-- A skill that has the same name as one that is already there is not linked. `dc-up` warns about it.
 
 ## SSH agent
 
