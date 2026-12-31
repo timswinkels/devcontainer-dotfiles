@@ -50,15 +50,6 @@ setup_git_identity() {
     git config --file "$dst" user.email "$DC_GIT_EMAIL"
 }
 
-setup_ssh_agent() {
-    # The socket is owned by the VM user. ~/.zshrc does this too, but the agent-skills feature
-    # already needs the agent before the first shell.
-    local sock="${SSH_AUTH_SOCK:-}"
-    if [ -S "$sock" ] && [ ! -w "$sock" ]; then
-        sudo -n chown "$(id -u)" "$sock" 2>/dev/null || warn "No access to the ssh-agent at $sock"
-    fi
-}
-
 setup_known_hosts() {
     local key known_hosts="$HOME/.ssh/known_hosts"
     mkdir -p "$HOME/.ssh"
@@ -120,7 +111,6 @@ link "$REPO/nvim" "$HOME/.config/nvim"
 link "$REPO/lazygit" "$HOME/.config/lazygit"
 link "$REPO/git/gitconfig" "$HOME/.gitconfig"
 setup_git_identity
-setup_ssh_agent
 setup_known_hosts
 setup_zsh
 install_nvim_plugins

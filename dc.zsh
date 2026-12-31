@@ -63,6 +63,7 @@ dc-up() {
     "$@") || { print -r -- "$result"; return 1; }
   print -r -- "$result"
   _dc_sshd_local "$result"
+  _dc_ssh_agent "$result"
   _dc_rex_register "$result"
 }
 
@@ -78,6 +79,20 @@ _dc_sshd_local() {
     printf "ListenAddress 127.0.0.1\nPasswordAuthentication no\n" > /etc/ssh/sshd_config.d/00-local.conf
     [ ! -x /etc/init.d/ssh ] || /etc/init.d/ssh restart' >/dev/null 2>&1 ||
     print -u2 "dc-up: could not limit sshd to the container itself"
+}
+
+# The ssh-agent socket is shared by all containers, and one with another user id can take it over.
+# Give it back to this container's user, and update the skills again because that needed it.
+_dc_ssh_agent() {
+  local id user
+  id=$(jq -r '.containerId // empty' <<<"$1" 2>/dev/null)
+  user=$(jq -r '.remoteUser // empty' <<<"$1" 2>/dev/null)
+  [[ -n $id && -n $user ]] || return 0
+  docker exec -u "$user" -e "SSH_AUTH_SOCK=$DC_SSH_SOCK" -e "AGENT_SKILLS_REPO=$DC_SKILLS_REPO" "$id" sh -c '
+    [ -S "$SSH_AUTH_SOCK" ] && [ ! -w "$SSH_AUTH_SOCK" ] || exit 0
+    sudo -n chown "$(id -u)" "$SSH_AUTH_SOCK" || exit 1
+    ! command -v agent-skills-update >/dev/null || agent-skills-update' ||
+    print -u2 "dc-up: no access to the ssh-agent in the container"
 }
 
 # Rex: the rex and sshd features (features.json) run a Rex server in the
