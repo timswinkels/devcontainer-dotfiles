@@ -11,7 +11,7 @@ warn() { printf '[dotfiles] WARNING: %s\n' "$*" >&2; }
 # The tools come from features.json or the project's image. This only reports what is missing.
 check_tools() {
     local cmd missing=()
-    for cmd in nvim lazygit delta zoxide glow; do
+    for cmd in nvim lazygit delta zoxide ink; do
         command -v "$cmd" >/dev/null 2>&1 || missing+=("$cmd")
     done
     [ ${#missing[@]} -eq 0 ] ||

@@ -77,7 +77,7 @@ source ~/devcontainer-dotfiles/dc.zsh
 
 `install.sh` can safely run more than once. It:
 
-- Warns if `nvim`, `lazygit`, `delta`, `zoxide` or `glow` is missing. It doesn't install them.
+- Warns if `nvim`, `lazygit`, `delta`, `zoxide` or `ink` is missing. It doesn't install them.
 - Links `nvim/`, `lazygit/` and `git/gitconfig` into the home folder of the container. Existing files are kept as `*.bak`, or `*.bak.1` and so on if that name is taken.
 - Sets your git name and email, and adds the host keys of github.com and gitlab.com to `known_hosts`.
 - Adds a small block to the container's `~/.zshrc`: the timezone of your computer, a few aliases, the ssh-agent and zoxide. The timezone is only set when the container is created. With zoxide, `cd` also jumps to folders you visited before.
