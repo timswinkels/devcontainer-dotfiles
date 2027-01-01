@@ -73,6 +73,12 @@ Run these in the project folder:
 dc-up --remove-existing-container
 ```
 
+This usually brings back the same versions of the tools, because Docker reuses the layers of an earlier build. A new project on the same base image usually gets them too. For the newest tools, build all features again, which takes a few minutes:
+
+```sh
+dc-up --remove-existing-container --build-no-cache
+```
+
 **Recreating deletes everything that exists only in the container**, such as commits you haven't pushed in a repo that you cloned there.
 
 If `dc-up` says that the setup is not finished, fix the cause and run the same command with `--remove-existing-container` added at the end. Without that option, `dc-up` may skip the step that failed and still report success. If only `postStartCommand` failed, you can keep the container: run `docker stop <container>` and then `dc-up` again.
