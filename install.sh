@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Runs inside the container: links the config in this repo and prepares the shell.
+# Runs inside the container: links the Neovim and lazygit config, includes the git config
+# and prepares the shell.
 # `dc-up` (dc.zsh) starts it. Safe to run more than once.
 set -euo pipefail
 
@@ -38,8 +39,23 @@ link() {
     log "Linked $dst -> $src"
 }
 
+include_git_config() {
+    # Include the shared file instead of replacing the project's own ~/.gitconfig
+    local src="$REPO/git/gitconfig" dst="$HOME/.gitconfig" own="" new
+    if [ "$(readlink "$dst")" != "$src" ]; then   # else: a link from an older version of this script
+        grep -qxF "$src" <<<"$(git config --file "$dst" --get-all include.path 2>/dev/null)" && return 0
+        if [ -e "$dst" ]; then
+            own="$(cat "$dst" 2>/dev/null)" || { warn "Could not read $dst, so the shared git config is not added"; return 0; }
+        fi
+    fi
+    # The last include keeps your name and email above the project's. mktemp: the file can hold a token
+    new="$(mktemp)" &&
+        printf '[include]\n\tpath = %s\n%s\n[include]\n\tpath = ~/.gitconfig.local\n' "$src" "$own" > "$new" &&
+        mv -f "$new" "$dst" 2>/dev/null || warn "Could not add the shared git config to $dst"
+}
+
 setup_git_identity() {
-    # dc-up passes these from the host. git/gitconfig includes the file written here.
+    # dc-up passes these from the host. The last include in ~/.gitconfig reads the file written here.
     local dst="$HOME/.gitconfig.local"
     if [ -z "${DC_GIT_NAME:-}" ] || [ -z "${DC_GIT_EMAIL:-}" ]; then
         warn "No git name and email: set both in ~/.gitconfig.local on your computer"
@@ -110,7 +126,7 @@ log "Installing from $REPO as $(id -un)"
 check_tools
 link "$REPO/nvim" "$HOME/.config/nvim"
 link "$REPO/lazygit" "$HOME/.config/lazygit"
-link "$REPO/git/gitconfig" "$HOME/.gitconfig"
+include_git_config
 setup_git_identity
 setup_known_hosts
 # dc-up looks for the last line of this block to see if the install worked.

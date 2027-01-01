@@ -82,7 +82,8 @@ source ~/devcontainer-dotfiles/dc.zsh
 `install.sh` can safely run more than once. It:
 
 - Warns if `nvim`, `lazygit`, `delta`, `zoxide` or `ink` is missing. It doesn't install them.
-- Links `nvim/`, `lazygit/` and `git/gitconfig` into the home folder of the container. Existing files are kept as `*.bak`, or `*.bak.1` and so on if that name is taken.
+- Links `nvim/` and `lazygit/` into the home folder of the container. Existing files are kept as `*.bak`, or `*.bak.1` and so on if that name is taken.
+- Includes `git/gitconfig` at the top of the container's own `~/.gitconfig`. The git settings of the project stay, and they override the shared ones.
 - Sets your git name and email, and adds the host keys of github.com and gitlab.com to `known_hosts`.
 - Adds a small block to the container's `~/.zshrc`: the timezone of your computer, a few aliases, the ssh-agent and zoxide. The timezone is only set when the container is created. With zoxide, `cd` also jumps to folders you visited before. `dc-up` looks for this block and warns when it is missing, because then `install.sh` did not run or did not finish.
 - Installs the Neovim plugins, in the versions of `nvim/lazy-lock.json`. Neovim still adds language parsers and tools the first time you open a file.
@@ -120,6 +121,8 @@ With the agent, git over SSH works in the container without copying keys. `dc-up
 ## Git name and email
 
 `dc-up` reads them from `~/.gitconfig.local` and passes on only those two values, when it creates the container. After changing them, run `dc-up --remove-existing-container`.
+
+They win over a name and email that the project sets globally before the dotfiles are installed, such as in `postCreateCommand`. To use others in a container, set them in the repo itself or in the container's `~/.gitconfig.local`.
 
 Your git config files are never mounted. Git can run commands from its config, so a container that could write to such a file could make your computer, or another container, run anything.
 
