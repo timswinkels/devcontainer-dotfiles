@@ -14,6 +14,7 @@ cd "$repo/test/$project" || exit 1
 
 failures=()
 fail() { failures+=("$*"); }
+same() { [ "$2" = "$3" ] || fail "$1 is '$2', not '$3'"; }
 inside() { devcontainer exec "$@" </dev/null; }
 
 # In the home folder, because Colima does not share the temp folder of macOS by default
@@ -34,10 +35,12 @@ DC_REPO_URL=/tmp/dotfiles.bundle zsh -fc 'source "$1"; shift; dc-up "$@"' zsh "$
 # Its own warnings start like this, and most of them don't make it fail
 warnings=$(grep '^dc-up:' "$tmp/log") && fail "$warnings"
 
-for tool in tree-sitter ink gcc python3 delta fd fzf lazygit rg zoxide nvim; do
+for tool in tree-sitter ink python3 delta fd fzf lazygit rg zoxide nvim; do
     inside "$tool" --version || fail "$tool does not start"
 done
 inside rex version || fail "rex does not start"
+# What Neovim does to build a language parser
+inside bash -c 'echo "#include <stdlib.h>" | gcc -shared -x c - -o /tmp/parser.so' || fail "gcc can't build a parser"
 
 # The project's own Python has to stay first on the path. Debian's package only adds python3.
 minor=3.13
@@ -47,15 +50,21 @@ if [ "$project" = mise ]; then
 fi
 [[ $expected == "Python $minor."* ]] || fail "the project's own Python is '$expected', not $minor"
 for python in python python3; do
-    version=$(inside "$python" --version)
-    [ "$version" = "$expected" ] || fail "$python is '$version', not '$expected'"
-    version=$(inside zsh -lc "$python --version")
-    [ "$version" = "$expected" ] || fail "$python in a login zsh is '$version', not '$expected'"
+    same "$python" "$(inside "$python" --version)" "$expected"
+    same "$python in a login zsh" "$(inside zsh -lc "$python --version")" "$expected"
 done
 
 # dc-up has just restarted sshd, so give it a moment
 inside bash -c 'for _ in {1..10}; do (: </dev/tcp/127.0.0.1/2222) 2>/dev/null && exit 0; sleep 1; done; exit 1' ||
     fail "nothing listens on port 2222"
+same "sshd's password login" "$(inside sudo /usr/sbin/sshd -T | awk '$1 == "passwordauthentication" { print $2 }')" no
+
+# test/python publishes port 2222 and sets pull.ff itself, and dc-up has to respect both.
+# For test/mise, sshd stays inside the container and pull.ff comes from git/gitconfig.
+if [ "$project" = python ]; then network=yes ff=true; else network=no ff=only; fi
+same "sshd on the container's network address" \
+    "$(inside bash -c '(: <"/dev/tcp/$(hostname -i)/2222") 2>/dev/null && echo yes || echo no')" "$network"
+same "git's pull.ff" "$(inside git config --global --includes pull.ff)" "$ff"
 
 if [ ${#failures[@]} -gt 0 ]; then
     printf 'FAIL: %s\n' "${failures[@]}" >&2
