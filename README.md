@@ -234,3 +234,5 @@ gitleaks git --log-opts="-m --all" --redact
 Check that the number of commits it reports is not 0: gitleaks also says "no leaks found" when it could not read any.
 
 If a secret does get published, revoke it first. Rewriting history is not enough, because GitHub keeps serving the old commits to anyone who has their ID.
+
+GitHub Actions tests every pull request and every push to `main`: `test/dc-up.sh` runs `dc-up` on the two example projects in `test/` and checks the tools, the Python version and the SSH port. A run can fail because GitHub's [limit for calls without logging in](#commands) is used up; rerun the failed job later.
