@@ -49,7 +49,6 @@ fi
 for python in python python3; do
     version=$(inside "$python" --version)
     [ "$version" = "$expected" ] || fail "$python is '$version', not '$expected'"
-    [ "$project" = mise ] || continue   # python:3.13 has no zsh
     version=$(inside zsh -lc "$python --version")
     [ "$version" = "$expected" ] || fail "$python in a login zsh is '$version', not '$expected'"
 done

@@ -22,7 +22,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # The container clones a bundle of this checkout, and that fails on a shallow one
+          # The container clones a bundle of this checkout, which is incomplete without all commits
           fetch-depth: 0
 
       - name: Install the dev container CLI
