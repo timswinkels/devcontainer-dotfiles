@@ -1,0 +1,42 @@
+name: Test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push stops the run of the push before it
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dc-up:
+    name: dc-up ${{ matrix.project }}
+    timeout-minutes: 30
+    runs-on: ubuntu-24.04-arm
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [python, mise]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The container clones a bundle of this checkout, which is incomplete without all commits
+          fetch-depth: 0
+
+      - name: Install the dev container CLI
+        run: npm install -g @devcontainers/cli@0.86.1
+
+      - name: Install zsh
+        run: sudo apt-get update && sudo apt-get install -y zsh
+
+      - name: Run dc-up and check the container
+        env:
+          PROJECT: ${{ matrix.project }}
+        run: test/dc-up.sh "$PROJECT"

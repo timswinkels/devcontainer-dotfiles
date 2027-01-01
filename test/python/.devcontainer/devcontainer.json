@@ -1,0 +1,9 @@
+{
+  "image": "python:3.13",
+  "features": {
+    "ghcr.io/devcontainers/features/common-utils:2": {}
+  },
+  "overrideFeatureInstallOrder": ["ghcr.io/devcontainers/features/common-utils"],
+  "appPort": "127.0.0.1::2222",
+  "postCreateCommand": "git -C / config --global pull.ff true"
+}

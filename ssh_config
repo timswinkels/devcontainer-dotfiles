@@ -4,8 +4,10 @@
 # leaves this machine, so they are not checked. docker by full path: the Rex app
 # may run this without the login shell's PATH. This is Homebrew's path on Apple
 # Silicon: change it if `command -v docker` prints another one.
+# The container's PATH can start with a folder that its user can write to, and this
+# command runs as root. So it calls /bin/sh and sets its own PATH.
 Host dc-*
-    ProxyCommand /opt/homebrew/bin/docker exec -i -u root $(echo %h | cut -c4-) sh -c 'mkdir -p /run/sshd && exec /usr/sbin/sshd -i'
+    ProxyCommand /opt/homebrew/bin/docker exec -i -u root $(echo %h | cut -c4-) /bin/sh -c 'PATH=/usr/sbin:/usr/bin:/sbin:/bin; mkdir -p /run/sshd && exec /usr/sbin/sshd -i'
     StrictHostKeyChecking no
     UserKnownHostsFile /dev/null
     LogLevel ERROR

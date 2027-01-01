@@ -11,7 +11,24 @@ On your computer:
 - Docker, through [Colima](https://github.com/abiosoft/colima) or Docker Desktop
 - optional: [Rex](https://www.superlogical.com/rex), for terminal sessions that run in the container
 
-The project needs a dev container configuration, usually `.devcontainer/devcontainer.json`, and a Debian or Ubuntu based image with zsh and git.
+The project needs a dev container configuration, usually `.devcontainer/devcontainer.json`, and an image with zsh and git that is based on Debian 13, Ubuntu 24.04 or newer. On an older one on Apple Silicon, the newest `tree-sitter` doesn't start, so Neovim can't build its language parsers and most languages get no tree-sitter highlighting.
+
+If your image has no zsh, `dc` stops with `zsh: executable file not found`. To install it, add the official `common-utils` feature with its default options to the project's `devcontainer.json` and [recreate the container](#commands). This also gives the container's non-root user sudo without a password. For example, with the Debian image of [mise-devcontainer](https://github.com/timswinkels/mise-devcontainer), which leaves out zsh and sudo on purpose:
+
+```json
+{
+  "image": "ghcr.io/timswinkels/mise-devcontainer:debian",
+  "features": {
+    "ghcr.io/devcontainers/features/common-utils:2": {}
+  }
+}
+```
+
+Some Debian 13 images from Docker Hub, such as `python:3.13`, need one more line, or the build stops with `has no installation candidate`. Their package lists are incomplete, and `common-utils` renews them when it runs first:
+
+```json
+"overrideFeatureInstallOrder": ["ghcr.io/devcontainers/features/common-utils"]
+```
 
 ## Quick start
 
@@ -62,9 +79,21 @@ Run these in the project folder:
 dc-up --remove-existing-container
 ```
 
+This usually brings back the same versions of the tools, because Docker reuses the layers of an earlier build. A new project on the same base image usually gets them too. For the newest tools, build all features again, which takes a few minutes:
+
+```sh
+dc-up --remove-existing-container --build-no-cache
+```
+
+Most features ask GitHub for the newest release without logging in. GitHub allows 60 such calls an hour for each IP address, and a build without cache makes about 10. Over the limit, a build that makes these calls fails, also on a first `dc-up`, often with an unclear error such as `gzip: stdin: not in gzip format`. Wait an hour and try again. With `--remove-existing-container`, the old container is already gone by then.
+
+**Recreating deletes everything that exists only in the container**, such as commits you haven't pushed in a repo that you cloned there.
+
+If `dc-up` says that the setup is not finished, fix the cause and run the same command with `--remove-existing-container` added at the end. Without that option, `dc-up` may skip the step that failed and still report success. If only `postStartCommand` failed and you don't have to change `devcontainer.json`, you can keep the container: run `docker stop <container>` and then `dc-up` again. An existing container keeps the commands it was created with.
+
 ## What dc-up adds
 
-**Tools**, as the dev container features listed in `features.json`. Edit that file to change them. The install scripts of most are pinned to an exact build; `devcontainer features info manifest <feature>:1` shows the current one. `python`, `sshd`, `rex`, `neovim` and `agent-skills` follow major version 1. The tools themselves are the newest release at the moment the image is built.
+**Tools**, as the dev container features listed in `features.json`. Edit that file to change them. The install scripts of most are pinned to an exact build; `devcontainer features info manifest <feature>:1` shows the current one. `sshd`, `rex`, `neovim` and `agent-skills` follow major version 1. The tools themselves are the newest release at the moment the image is built, except the apt packages, which come in the distro's version. Those are a C compiler and `python3` for Neovim; the project's own Python stays first on the path.
 
 **Config**, by cloning this repo from GitHub inside the container and running `install.sh`. **Changes you haven't pushed are not included**, and neither are other branches than the default one. Edits to `dc.zsh`, `features.json` and `ssh_config` do work without pushing, because those are read from your own clone.
 
@@ -78,10 +107,11 @@ source ~/devcontainer-dotfiles/dc.zsh
 `install.sh` can safely run more than once. It:
 
 - Warns if `nvim`, `lazygit`, `delta`, `zoxide` or `ink` is missing. It doesn't install them.
-- Links `nvim/`, `lazygit/` and `git/gitconfig` into the home folder of the container. Existing files are kept as `*.bak`, or `*.bak.1` and so on if that name is taken.
+- Links `nvim/` and `lazygit/` into the home folder of the container. Existing files are kept as `*.bak`, or `*.bak.1` and so on if that name is taken.
+- Includes `git/gitconfig` at the top of the container's own `~/.gitconfig`. What the project sets in that file stays, and overrides the shared settings.
 - Sets your git name and email, and adds the host keys of github.com and gitlab.com to `known_hosts`.
-- Adds a small block to the container's `~/.zshrc`: the timezone of your computer, a few aliases, the ssh-agent and zoxide. The timezone is only set when the container is created. With zoxide, `cd` also jumps to folders you visited before.
-- Installs the Neovim plugins, in the versions of `nvim/lazy-lock.json`. Neovim still adds language parsers and tools the first time you open a file.
+- Adds a small block to the container's `~/.zshrc`: the timezone of your computer, a few aliases, the ssh-agent and zoxide. The timezone is only set when the container is created. With zoxide, `cd` also jumps to folders you visited before. `dc-up` looks for this block and warns when it is missing, because then `install.sh` did not run or did not finish.
+- Installs the Neovim plugins, in the versions of `nvim/lazy-lock.json`. Neovim still adds language parsers and tools the first time you open a file. Many of these tools, such as prettier and the TypeScript server, install through npm, so they need Node with npm in the container.
 
 ## Agent skills
 
@@ -116,6 +146,8 @@ With the agent, git over SSH works in the container without copying keys. `dc-up
 ## Git name and email
 
 `dc-up` reads them from `~/.gitconfig.local` and passes on only those two values, when it creates the container. After changing them, run `dc-up --remove-existing-container`.
+
+They win over a name and email that the project sets globally before the dotfiles are installed, such as in `postCreateCommand`. To use others in a container, set them in the repo itself or in the container's `~/.gitconfig.local`.
 
 Your git config files are never mounted. Git can run commands from its config, so a container that could write to such a file could make your computer, or another container, run anything.
 
@@ -177,15 +209,17 @@ Good to know:
 - If something other than `dc-up` recreates the container, such as VS Code, the Rex host points at the old one until the next `dc-up`.
 - Two project folders with the same name share one Rex host: the last `dc-up` wins.
 - Your other devices that follow your Rex home list the `dc-*` hosts too, but only this computer can reach them. Remove one with `rex hosts remove dc-<folder name>`.
-- The `sshd` feature also starts its own server on port 2222. Rex doesn't use it, so `dc-up` makes it listen inside the container only.
+- The `sshd` feature also starts its own server on port 2222. Rex doesn't use it, so `dc-up` turns off password login and makes the server listen inside the container only. If the project publishes port 2222 of the dev container, the server keeps listening on all addresses of the container, so other containers on the same network can reach it too. A container that `dc-up` already limited stays that way until you recreate it.
 
 ## Leak check
 
 This repo is public. Git hooks scan changes with [gitleaks](https://github.com/gitleaks/gitleaks) when you commit, and again when you push. They refuse:
 
-- secrets, email addresses, and home paths with a username in them, in files and in commit messages;
-- commits made with an address other than a GitHub noreply address;
+- secrets, email addresses, and home paths with a username in them, in files, commit messages and the messages of annotated tags;
+- commits and annotated tags made with an address other than a GitHub noreply address;
 - everything, if gitleaks is not installed.
+
+Tags are only checked when you push.
 
 Git doesn't turn on hooks from a cloned repo. If you want to commit here or in a fork, do that once after cloning. Set your noreply address too; you find it in your GitHub email settings:
 
@@ -195,7 +229,7 @@ git config core.hooksPath .githooks
 git config user.email <your noreply address>
 ```
 
-This is a safety net, not a guarantee. It doesn't recognise names, employers or internal URLs, and it skips file names, binary files and some lock files.
+This is a safety net, not a guarantee. It doesn't recognise names, employers or internal URLs, and it skips file names, binary files and some lock files. If a tag points to another tag, it only checks the outer one.
 
 To scan the history of all branches:
 
@@ -206,3 +240,5 @@ gitleaks git --log-opts="-m --all" --redact
 Check that the number of commits it reports is not 0: gitleaks also says "no leaks found" when it could not read any.
 
 If a secret does get published, revoke it first. Rewriting history is not enough, because GitHub keeps serving the old commits to anyone who has their ID.
+
+GitHub Actions tests every pull request and every push to `main`: `test/dc-up.sh` runs `dc-up` on the two example projects in `test/` and checks the tools, the Python version, the git settings and the SSH port. A run can fail because GitHub's [limit for calls without logging in](#commands) is used up; rerun the failed job later.

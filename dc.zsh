@@ -24,6 +24,9 @@
 #
 # Agent skills: the agent-skills feature clones DC_SKILLS_REPO in the container. Never mount the
 # host's own clone, for the same reason: Claude on the host follows those files too.
+#
+# docker exec: the container's PATH can start with a folder that its user can write to, and these
+# commands can run as root. So call /bin/sh, and set PATH where root runs programs by name.
 
 DC_REPO_DIR=${${(%):-%x}:A:h}
 # What containers clone. Set it to use a fork, or a git bundle inside the container.
@@ -51,33 +54,55 @@ dc-up() {
   [[ -n $name ]] && settings+=(--remote-env "DC_GIT_NAME=$name")
   [[ -n $email ]] && settings+=(--remote-env "DC_GIT_EMAIL=$email")
   [[ -n $DC_SKILLS_REPO ]] && settings+=(--remote-env "AGENT_SKILLS_REPO=$DC_SKILLS_REPO")
+  local features
+  features=$(jq -ce . "$DC_REPO_DIR/features.json") || { print -u2 "dc-up: can't read features.json, or it is not valid JSON"; return 1; }
   local result
   result=$(devcontainer up \
     --dotfiles-repository "$DC_REPO_URL" \
     --dotfiles-target-path '~/devcontainer-dotfiles' \
     --dotfiles-install-command install.sh \
-    --additional-features "$(jq -c . "$DC_REPO_DIR/features.json")" \
+    --additional-features "$features" \
     "${mounts[@]}" \
     --remote-env "SSH_AUTH_SOCK=$DC_SSH_SOCK" \
     "${settings[@]}" \
-    "$@") || { print -r -- "$result"; return 1; }
+    "$@") || {
+    print -r -- "$result"
+    # Not when an existing container did not start
+    local id=$(jq -r '.containerId // empty' <<<"$result" 2>/dev/null)
+    [[ $(docker inspect --format '{{.State.Running}}' "$id" 2>/dev/null) == true ]] && _dc_sshd_local "$result"
+    # A container keeps a 'done' mark for these commands, also when they failed. Other errors need no new one.
+    if [[ $(jq -r '.description // empty' <<<"$result" 2>/dev/null) == *(onCreate|updateContent|postCreate|postStart)Command* ]]; then
+      print -u2 "dc-up: setup is not finished, and the next dc-up may skip the step that failed."
+      _dc_say_recreate
+    fi
+    return 1
+  }
   print -r -- "$result"
   _dc_sshd_local "$result"
   _dc_ssh_agent "$result"
   _dc_rex_register "$result"
+  # These options end the setup before the dotfiles, and a later dc-up still installs them
+  (( ${@[(I)--(skip-post-create|skip-non-blocking-commands|prebuild)*]} )) || _dc_dotfiles "$result"
+}
+
+_dc_say_recreate() {
+  print -u2 "       Fix the cause, then run the same command with --remove-existing-container added at the end."
+  print -u2 "       That deletes everything that exists only in the container, such as commits you haven't pushed."
 }
 
 # The sshd feature listens on port 2222 for every container on the same network.
-# Rex doesn't need that (see ssh_config), so keep it inside the container.
+# Rex doesn't need that (see ssh_config), so keep it inside the container, unless the
+# project publishes the port: that traffic arrives on the container's network address.
 _dc_sshd_local() {
   local id
   id=$(jq -r '.containerId // empty' <<<"$1" 2>/dev/null)
   [[ -n $id ]] || return 0
-  docker exec -u root "$id" sh -c '
+  docker exec -u root "$id" /bin/sh -c '
+    PATH=/usr/sbin:/usr/bin:/sbin:/bin
     [ -x /usr/sbin/sshd ] && [ ! -e /etc/ssh/sshd_config.d/00-local.conf ] || exit 0
     [ -d /etc/ssh/sshd_config.d ] || exit 1
-    printf "ListenAddress 127.0.0.1\nPasswordAuthentication no\n" > /etc/ssh/sshd_config.d/00-local.conf
-    [ ! -x /etc/init.d/ssh ] || /etc/init.d/ssh restart' >/dev/null 2>&1 ||
+    { [ -n "$1" ] || echo "ListenAddress 127.0.0.1"; echo "PasswordAuthentication no"; } > /etc/ssh/sshd_config.d/00-local.conf
+    [ ! -x /etc/init.d/ssh ] || /etc/init.d/ssh restart' sh "$(docker port "$id" 2222 2>/dev/null)" >/dev/null 2>&1 ||
     print -u2 "dc-up: could not limit sshd to the container itself"
 }
 
@@ -88,11 +113,29 @@ _dc_ssh_agent() {
   id=$(jq -r '.containerId // empty' <<<"$1" 2>/dev/null)
   user=$(jq -r '.remoteUser // empty' <<<"$1" 2>/dev/null)
   [[ -n $id && -n $user ]] || return 0
-  docker exec -u "$user" -e "SSH_AUTH_SOCK=$DC_SSH_SOCK" -e "AGENT_SKILLS_REPO=$DC_SKILLS_REPO" "$id" sh -c '
+  docker exec -u "$user" -e "SSH_AUTH_SOCK=$DC_SSH_SOCK" -e "AGENT_SKILLS_REPO=$DC_SKILLS_REPO" "$id" /bin/sh -c '
     [ -S "$SSH_AUTH_SOCK" ] && [ ! -w "$SSH_AUTH_SOCK" ] || exit 0
     sudo -n chown "$(id -u)" "$SSH_AUTH_SOCK" || exit 1
     ! command -v agent-skills-update >/dev/null || agent-skills-update' ||
     print -u2 "dc-up: no access to the ssh-agent in the container"
+}
+
+# The devcontainer CLI ignores a failed clone or install.sh, and doesn't try again. So look for the
+# last line of the block that install.sh adds to ~/.zshrc after every step that can stop it.
+_dc_dotfiles() {
+  local id user
+  id=$(jq -r '.containerId // empty' <<<"$1" 2>/dev/null)
+  user=$(jq -r '.remoteUser // empty' <<<"$1" 2>/dev/null)
+  [[ -n $id && -n $user ]] || return 0
+  # Only 3 means that it is missing: docker has its own exit codes for when it fails itself
+  docker exec -u "$user" "$id" /bin/sh -c '
+    PATH=/usr/sbin:/usr/bin:/sbin:/bin
+    [ -e ~/.zshrc ] || exit 3
+    grep -qxF "# <<< dotfiles-managed <<<" ~/.zshrc
+    [ $? -ne 1 ] || exit 3' >/dev/null 2>&1
+  (( $? == 3 )) || return 0
+  print -u2 "dc-up: the config from this repo is missing or incomplete in the container, and the next dc-up does not add it."
+  _dc_say_recreate
 }
 
 # Rex: the rex and sshd features (features.json) run a Rex server in the
@@ -112,11 +155,12 @@ _dc_rex_register() {
     return 0
   fi
   # Projects whose features were overridden may lack rex or sshd: nothing to do.
-  docker exec "$id" sh -c 'command -v rex && test -x /usr/sbin/sshd' >/dev/null 2>&1 || return 0
+  docker exec "$id" /bin/sh -c 'command -v rex && test -x /usr/sbin/sshd' >/dev/null 2>&1 || return 0
   folder=$(docker inspect --format '{{ index .Config.Labels "devcontainer.local_folder" }}' "$id") || return 0
   name=${${${folder:t}:l}//[^a-z0-9-]/-}
   endpoint="ssh://$user@dc-${id:0:12}"
-  ssh-add -L 2>/dev/null | awk '/^ssh-/ {print $1, $2}' | docker exec -i -u "$user" "$id" sh -c '
+  ssh-add -L 2>/dev/null | awk '/^ssh-/ {print $1, $2}' | docker exec -i -u "$user" "$id" /bin/sh -c '
+    PATH=/usr/sbin:/usr/bin:/sbin:/bin
     umask 077; mkdir -p ~/.ssh; touch ~/.ssh/authorized_keys
     while IFS= read -r key; do
       grep -qxF "$key" ~/.ssh/authorized_keys || printf "%s\n" "$key" >> ~/.ssh/authorized_keys
@@ -125,9 +169,9 @@ _dc_rex_register() {
   current=$(rex hosts --json 2>/dev/null \
     | jq -r --arg l "dc-$name" '.hosts[] | select(.host.label == $l) | .host.endpoints | join(" ")')
   if [[ -z $current ]]; then
-    rex hosts add "dc-$name" "$endpoint" >/dev/null
+    rex hosts add "dc-$name" "$endpoint" >/dev/null || return 0
   elif [[ $current != $endpoint ]]; then
-    rex hosts edit "dc-$name" --endpoint "$endpoint" >/dev/null
+    rex hosts edit "dc-$name" --endpoint "$endpoint" >/dev/null || return 0
   fi
   print -r -- "Rex: connect to dc-$name (rex -S dc-$name ls, or the Rex app)"
 }
@@ -136,7 +180,7 @@ alias dc-exec='devcontainer exec --remote-env "SSH_AUTH_SOCK=$DC_SSH_SOCK"'
 alias dc='devcontainer exec --remote-env "SSH_AUTH_SOCK=$DC_SSH_SOCK" zsh'
 
 dc-stop() {
-  local projects
+  local projects p
   projects=$(docker ps -aq --filter "label=devcontainer.local_folder" \
     | xargs -r docker inspect --format '{{ index .Config.Labels "com.docker.compose.project" }}' 2>/dev/null \
     | sort -u | grep -v '^$')
@@ -147,7 +191,7 @@ dc-stop() {
 }
 
 dc-rm() {
-  local projects
+  local projects p
   projects=$(docker ps -aq --filter "label=devcontainer.local_folder" \
     | xargs -r docker inspect --format '{{ index .Config.Labels "com.docker.compose.project" }}' 2>/dev/null \
     | sort -u | grep -v '^$')

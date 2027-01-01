@@ -1,0 +1,7 @@
+{
+  "image": "ghcr.io/timswinkels/mise-devcontainer:debian",
+  "features": {
+    "ghcr.io/devcontainers/features/common-utils:2": {}
+  },
+  "postCreateCommand": "mise install"
+}
