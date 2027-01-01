@@ -13,6 +13,17 @@ On your computer:
 
 The project needs a dev container configuration, usually `.devcontainer/devcontainer.json`, and an image with zsh and git that is based on Debian 13, Ubuntu 24.04 or newer. On an older one on Apple Silicon, the newest `tree-sitter` doesn't start, so Neovim can't build its language parsers and most languages get no tree-sitter highlighting.
 
+If your image has no zsh, `dc` stops with `zsh: executable file not found`. To install it, add the official `common-utils` feature with its default options to the project's `devcontainer.json`. This also gives the container's non-root user sudo without a password. For example, with the Debian image of [mise-devcontainer](https://github.com/timswinkels/mise-devcontainer), which leaves out zsh and sudo on purpose:
+
+```json
+{
+  "image": "ghcr.io/timswinkels/mise-devcontainer:debian",
+  "features": {
+    "ghcr.io/devcontainers/features/common-utils:2": {}
+  }
+}
+```
+
 ## Quick start
 
 ```sh
