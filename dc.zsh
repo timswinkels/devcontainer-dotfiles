@@ -136,9 +136,9 @@ _dc_rex_register() {
   current=$(rex hosts --json 2>/dev/null \
     | jq -r --arg l "dc-$name" '.hosts[] | select(.host.label == $l) | .host.endpoints | join(" ")')
   if [[ -z $current ]]; then
-    rex hosts add "dc-$name" "$endpoint" >/dev/null
+    rex hosts add "dc-$name" "$endpoint" >/dev/null || return 0
   elif [[ $current != $endpoint ]]; then
-    rex hosts edit "dc-$name" --endpoint "$endpoint" >/dev/null
+    rex hosts edit "dc-$name" --endpoint "$endpoint" >/dev/null || return 0
   fi
   print -r -- "Rex: connect to dc-$name (rex -S dc-$name ls, or the Rex app)"
 }
