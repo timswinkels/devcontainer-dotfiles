@@ -29,10 +29,10 @@ scan() {
   gitleaks "$command" --redact --verbose --no-banner --no-color --config .gitleaks.toml "$@"
 }
 
-# Commit addresses are public too
+# Commit and tag addresses are public too
 check_address() {
   case "$1" in
     *@users.noreply.github.com | noreply@github.com) ;;
-    *) block "a commit would publish your email address. Run: git config user.email <your GitHub noreply address>" ;;
+    *) block "a commit or tag would publish your email address. Run: git config user.email <your GitHub noreply address>, then make the commit or tag again." ;;
   esac
 }

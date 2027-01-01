@@ -190,9 +190,11 @@ Good to know:
 
 This repo is public. Git hooks scan changes with [gitleaks](https://github.com/gitleaks/gitleaks) when you commit, and again when you push. They refuse:
 
-- secrets, email addresses, and home paths with a username in them, in files and in commit messages;
-- commits made with an address other than a GitHub noreply address;
+- secrets, email addresses, and home paths with a username in them, in files, commit messages and the messages of annotated tags;
+- commits and annotated tags made with an address other than a GitHub noreply address;
 - everything, if gitleaks is not installed.
+
+Tags are only checked when you push.
 
 Git doesn't turn on hooks from a cloned repo. If you want to commit here or in a fork, do that once after cloning. Set your noreply address too; you find it in your GitHub email settings:
 
@@ -202,7 +204,7 @@ git config core.hooksPath .githooks
 git config user.email <your noreply address>
 ```
 
-This is a safety net, not a guarantee. It doesn't recognise names, employers or internal URLs, and it skips file names, binary files and some lock files.
+This is a safety net, not a guarantee. It doesn't recognise names, employers or internal URLs, and it skips file names, binary files and some lock files. If a tag points to another tag, it only checks the outer one.
 
 To scan the history of all branches:
 
