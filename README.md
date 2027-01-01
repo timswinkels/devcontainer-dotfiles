@@ -11,7 +11,7 @@ On your computer:
 - Docker, through [Colima](https://github.com/abiosoft/colima) or Docker Desktop
 - optional: [Rex](https://www.superlogical.com/rex), for terminal sessions that run in the container
 
-The project needs a dev container configuration, usually `.devcontainer/devcontainer.json`, and a Debian or Ubuntu based image with zsh and git.
+The project needs a dev container configuration, usually `.devcontainer/devcontainer.json`, and an image with zsh and git that is based on Debian 13, Ubuntu 24.04 or newer. On an older one on Apple Silicon, the newest `tree-sitter` doesn't start, so Neovim can't build its language parsers and most languages get no tree-sitter highlighting.
 
 ## Quick start
 
