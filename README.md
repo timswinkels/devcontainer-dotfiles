@@ -62,6 +62,10 @@ Run these in the project folder:
 dc-up --remove-existing-container
 ```
 
+**Recreating deletes everything that exists only in the container**, such as commits you haven't pushed in a repo that you cloned there.
+
+If `dc-up` says that the setup is not finished, fix the cause and run the same command with `--remove-existing-container` added at the end. Without that option, `dc-up` may skip the step that failed and still report success. If only `postStartCommand` failed, you can keep the container: run `docker stop <container>` and then `dc-up` again.
+
 ## What dc-up adds
 
 **Tools**, as the dev container features listed in `features.json`. Edit that file to change them. The install scripts of most are pinned to an exact build; `devcontainer features info manifest <feature>:1` shows the current one. `sshd`, `rex`, `neovim` and `agent-skills` follow major version 1. The tools themselves are the newest release at the moment the image is built, except the apt packages, which come in the distro's version. Those are a C compiler and `python3` for Neovim; the project's own Python stays first on the path.

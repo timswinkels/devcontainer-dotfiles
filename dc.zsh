@@ -60,7 +60,16 @@ dc-up() {
     "${mounts[@]}" \
     --remote-env "SSH_AUTH_SOCK=$DC_SSH_SOCK" \
     "${settings[@]}" \
-    "$@") || { print -r -- "$result"; return 1; }
+    "$@") || {
+    print -r -- "$result"
+    # A container that exists keeps its 'done' marks, so the next run may skip the step that failed
+    if [[ -n $(jq -r '.containerId // empty' <<<"$result" 2>/dev/null) ]]; then
+      _dc_sshd_local "$result"
+      print -u2 "dc-up: setup is not finished, and the next dc-up may skip the step that failed."
+      print -u2 "       Fix the cause, then run the same command with --remove-existing-container added at the end."
+    fi
+    return 1
+  }
   print -r -- "$result"
   _dc_sshd_local "$result"
   _dc_ssh_agent "$result"
