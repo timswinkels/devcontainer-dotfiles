@@ -62,8 +62,10 @@ same "sshd's password login" "$(inside sudo /usr/sbin/sshd -T | awk '$1 == "pass
 # test/python publishes port 2222 and sets pull.ff itself, and dc-up has to respect both.
 # For test/mise, sshd stays inside the container and pull.ff comes from git/gitconfig.
 if [ "$project" = python ]; then network=yes ff=true; else network=no ff=only; fi
+address=$(inside hostname -i)
+[[ $address =~ ^[0-9.]+$ ]] || fail "expected one network address, not '$address'"
 same "sshd on the container's network address" \
-    "$(inside bash -c '(: <"/dev/tcp/$(hostname -i)/2222") 2>/dev/null && echo yes || echo no')" "$network"
+    "$(inside bash -c "(: </dev/tcp/$address/2222) 2>/dev/null && echo yes || echo no")" "$network"
 # In a git worktree, .git points to a folder that the container doesn't have. So run git outside the project.
 same "git's pull.ff" "$(inside git -C / config --global --includes pull.ff)" "$ff"
 
