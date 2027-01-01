@@ -102,7 +102,7 @@ source ~/devcontainer-dotfiles/dc.zsh
 
 - Warns if `nvim`, `lazygit`, `delta`, `zoxide` or `ink` is missing. It doesn't install them.
 - Links `nvim/` and `lazygit/` into the home folder of the container. Existing files are kept as `*.bak`, or `*.bak.1` and so on if that name is taken.
-- Includes `git/gitconfig` at the top of the container's own `~/.gitconfig`. The git settings of the project stay, and they override the shared ones.
+- Includes `git/gitconfig` at the top of the container's own `~/.gitconfig`. What the project sets in that file stays, and overrides the shared settings.
 - Sets your git name and email, and adds the host keys of github.com and gitlab.com to `known_hosts`.
 - Adds a small block to the container's `~/.zshrc`: the timezone of your computer, a few aliases, the ssh-agent and zoxide. The timezone is only set when the container is created. With zoxide, `cd` also jumps to folders you visited before. `dc-up` looks for this block and warns when it is missing, because then `install.sh` did not run or did not finish.
 - Installs the Neovim plugins, in the versions of `nvim/lazy-lock.json`. Neovim still adds language parsers and tools the first time you open a file. Many of these tools, such as prettier and the TypeScript server, install through npm, so they need Node with npm in the container.

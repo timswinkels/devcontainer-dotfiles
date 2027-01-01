@@ -51,7 +51,7 @@ include_git_config() {
     # The last include keeps your name and email above the project's. mktemp: the file can hold a token
     new="$(mktemp)" &&
         printf '[include]\n\tpath = %s\n%s\n[include]\n\tpath = ~/.gitconfig.local\n' "$src" "$own" > "$new" &&
-        mv -f "$new" "$dst" 2>/dev/null || warn "Could not add the shared git config to $dst"
+        mv -f "$new" "$dst" 2>/dev/null || { rm -f "$new"; warn "Could not add the shared git config to $dst"; }
 }
 
 setup_git_identity() {
