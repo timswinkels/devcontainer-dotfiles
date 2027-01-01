@@ -181,7 +181,7 @@ Good to know:
 - If something other than `dc-up` recreates the container, such as VS Code, the Rex host points at the old one until the next `dc-up`.
 - Two project folders with the same name share one Rex host: the last `dc-up` wins.
 - Your other devices that follow your Rex home list the `dc-*` hosts too, but only this computer can reach them. Remove one with `rex hosts remove dc-<folder name>`.
-- The `sshd` feature also starts its own server on port 2222. Rex doesn't use it, so `dc-up` makes it listen inside the container only.
+- The `sshd` feature also starts its own server on port 2222. Rex doesn't use it, so `dc-up` makes it listen inside the container only. If the project publishes port 2222, the server keeps listening on all addresses of the container, so other containers on the same network can reach it too. A container that `dc-up` already limited stays that way until you recreate it.
 
 ## Leak check
 

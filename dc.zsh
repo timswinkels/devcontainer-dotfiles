@@ -79,16 +79,18 @@ dc-up() {
 }
 
 # The sshd feature listens on port 2222 for every container on the same network.
-# Rex doesn't need that (see ssh_config), so keep it inside the container.
+# Rex doesn't need that (see ssh_config), so keep it inside the container, unless the
+# project publishes the port: that traffic arrives on the container's network address.
 _dc_sshd_local() {
   local id
   id=$(jq -r '.containerId // empty' <<<"$1" 2>/dev/null)
   [[ -n $id ]] || return 0
-  docker exec -u root "$id" sh -c '
+  docker exec -u root "$id" /bin/sh -c '
+    PATH=/usr/sbin:/usr/bin:/sbin:/bin
     [ -x /usr/sbin/sshd ] && [ ! -e /etc/ssh/sshd_config.d/00-local.conf ] || exit 0
     [ -d /etc/ssh/sshd_config.d ] || exit 1
-    printf "ListenAddress 127.0.0.1\nPasswordAuthentication no\n" > /etc/ssh/sshd_config.d/00-local.conf
-    [ ! -x /etc/init.d/ssh ] || /etc/init.d/ssh restart' >/dev/null 2>&1 ||
+    { [ -n "$1" ] || echo "ListenAddress 127.0.0.1"; echo "PasswordAuthentication no"; } > /etc/ssh/sshd_config.d/00-local.conf
+    [ ! -x /etc/init.d/ssh ] || /etc/init.d/ssh restart' sh "$(docker port "$id" 2222 2>/dev/null)" >/dev/null 2>&1 ||
     print -u2 "dc-up: could not limit sshd to the container itself"
 }
 
