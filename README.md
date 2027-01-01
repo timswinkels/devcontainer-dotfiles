@@ -13,7 +13,7 @@ On your computer:
 
 The project needs a dev container configuration, usually `.devcontainer/devcontainer.json`, and an image with zsh and git that is based on Debian 13, Ubuntu 24.04 or newer. On an older one on Apple Silicon, the newest `tree-sitter` doesn't start, so Neovim can't build its language parsers and most languages get no tree-sitter highlighting.
 
-If your image has no zsh, `dc` stops with `zsh: executable file not found`. To install it, add the official `common-utils` feature with its default options to the project's `devcontainer.json`. This also gives the container's non-root user sudo without a password. For example, with the Debian image of [mise-devcontainer](https://github.com/timswinkels/mise-devcontainer), which leaves out zsh and sudo on purpose:
+If your image has no zsh, `dc` stops with `zsh: executable file not found`. To install it, add the official `common-utils` feature with its default options to the project's `devcontainer.json` and [recreate the container](#commands). This also gives the container's non-root user sudo without a password. For example, with the Debian image of [mise-devcontainer](https://github.com/timswinkels/mise-devcontainer), which leaves out zsh and sudo on purpose:
 
 ```json
 {
@@ -83,7 +83,7 @@ Most features ask GitHub for the newest release without logging in. GitHub allow
 
 **Recreating deletes everything that exists only in the container**, such as commits you haven't pushed in a repo that you cloned there.
 
-If `dc-up` says that the setup is not finished, fix the cause and run the same command with `--remove-existing-container` added at the end. Without that option, `dc-up` may skip the step that failed and still report success. If only `postStartCommand` failed, you can keep the container: run `docker stop <container>` and then `dc-up` again.
+If `dc-up` says that the setup is not finished, fix the cause and run the same command with `--remove-existing-container` added at the end. Without that option, `dc-up` may skip the step that failed and still report success. If only `postStartCommand` failed and you don't have to change `devcontainer.json`, you can keep the container: run `docker stop <container>` and then `dc-up` again. An existing container keeps the commands it was created with.
 
 ## What dc-up adds
 
@@ -203,7 +203,7 @@ Good to know:
 - If something other than `dc-up` recreates the container, such as VS Code, the Rex host points at the old one until the next `dc-up`.
 - Two project folders with the same name share one Rex host: the last `dc-up` wins.
 - Your other devices that follow your Rex home list the `dc-*` hosts too, but only this computer can reach them. Remove one with `rex hosts remove dc-<folder name>`.
-- The `sshd` feature also starts its own server on port 2222. Rex doesn't use it, so `dc-up` makes it listen inside the container only. If the project publishes port 2222, the server keeps listening on all addresses of the container, so other containers on the same network can reach it too. A container that `dc-up` already limited stays that way until you recreate it.
+- The `sshd` feature also starts its own server on port 2222. Rex doesn't use it, so `dc-up` turns off password login and makes the server listen inside the container only. If the project publishes port 2222 of the dev container, the server keeps listening on all addresses of the container, so other containers on the same network can reach it too. A container that `dc-up` already limited stays that way until you recreate it.
 
 ## Leak check
 

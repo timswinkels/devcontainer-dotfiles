@@ -71,7 +71,7 @@ dc-up() {
     if [[ -n $(jq -r '.containerId // empty' <<<"$result" 2>/dev/null) ]]; then
       _dc_sshd_local "$result"
       print -u2 "dc-up: setup is not finished, and the next dc-up may skip the step that failed."
-      print -u2 "       Fix the cause, then run the same command with --remove-existing-container added at the end."
+      _dc_say_recreate
     fi
     return 1
   }
@@ -81,6 +81,11 @@ dc-up() {
   _dc_rex_register "$result"
   # These options end the setup before the dotfiles, and a later dc-up still installs them
   (( ${@[(I)--(skip-post-create|skip-non-blocking-commands|prebuild)*]} )) || _dc_dotfiles "$result"
+}
+
+_dc_say_recreate() {
+  print -u2 "       Fix the cause, then run the same command with --remove-existing-container added at the end."
+  print -u2 "       That deletes everything that exists only in the container, such as commits you haven't pushed."
 }
 
 # The sshd feature listens on port 2222 for every container on the same network.
@@ -128,8 +133,7 @@ _dc_dotfiles() {
     [ $? -ne 1 ] || exit 3' >/dev/null 2>&1
   (( $? == 3 )) || return 0
   print -u2 "dc-up: the config from this repo is missing or incomplete in the container, and the next dc-up does not add it."
-  print -u2 "       Fix the cause, then run the same command with --remove-existing-container added at the end."
-  return 0
+  _dc_say_recreate
 }
 
 # Rex: the rex and sshd features (features.json) run a Rex server in the
