@@ -100,7 +100,8 @@ install_nvim_plugins() {
     # and installs their newest versions. So put the file back and go to the locked versions.
     locked="$(cat "$lock" 2>/dev/null || true)"
     timeout 200 nvim --headless +qa 2>&1 | sed 's/^/[dotfiles] [nvim] /' || true
-    [ -z "$locked" ] || printf '%s\n' "$locked" > "$lock"
+    [ -z "$locked" ] || printf '%s\n' "$locked" > "$lock" ||
+        warn "Could not write $lock, so the nvim plugins can differ from the locked versions"
     timeout 100 nvim --headless "+Lazy! restore" +qa 2>&1 | sed 's/^/[dotfiles] [nvim] /' ||
         warn "Installing the nvim plugins failed, nvim tries again when it starts"
 }
@@ -112,6 +113,8 @@ link "$REPO/lazygit" "$HOME/.config/lazygit"
 link "$REPO/git/gitconfig" "$HOME/.gitconfig"
 setup_git_identity
 setup_known_hosts
+# dc-up looks for the last line of this block to see if the install worked.
+# Keep every step that can stop this script above it.
 setup_zsh
 install_nvim_plugins
 log "Done"

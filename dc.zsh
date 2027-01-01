@@ -79,6 +79,8 @@ dc-up() {
   _dc_sshd_local "$result"
   _dc_ssh_agent "$result"
   _dc_rex_register "$result"
+  # These options end the setup before the dotfiles, and a later dc-up still installs them
+  (( ${@[(I)--(skip-post-create|skip-non-blocking-commands|prebuild)*]} )) || _dc_dotfiles "$result"
 }
 
 # The sshd feature listens on port 2222 for every container on the same network.
@@ -109,6 +111,25 @@ _dc_ssh_agent() {
     sudo -n chown "$(id -u)" "$SSH_AUTH_SOCK" || exit 1
     ! command -v agent-skills-update >/dev/null || agent-skills-update' ||
     print -u2 "dc-up: no access to the ssh-agent in the container"
+}
+
+# The devcontainer CLI ignores a failed clone or install.sh, and doesn't try again. So look for the
+# last line of the block that install.sh adds to ~/.zshrc after every step that can stop it.
+_dc_dotfiles() {
+  local id user
+  id=$(jq -r '.containerId // empty' <<<"$1" 2>/dev/null)
+  user=$(jq -r '.remoteUser // empty' <<<"$1" 2>/dev/null)
+  [[ -n $id && -n $user ]] || return 0
+  # Only 3 means that it is missing: docker has its own exit codes for when it fails itself
+  docker exec -u "$user" "$id" /bin/sh -c '
+    PATH=/usr/sbin:/usr/bin:/sbin:/bin
+    [ -e ~/.zshrc ] || exit 3
+    grep -qxF "# <<< dotfiles-managed <<<" ~/.zshrc
+    [ $? -ne 1 ] || exit 3' >/dev/null 2>&1
+  (( $? == 3 )) || return 0
+  print -u2 "dc-up: the config from this repo is missing or incomplete in the container, and the next dc-up does not add it."
+  print -u2 "       Fix the cause, then run the same command with --remove-existing-container added at the end."
+  return 0
 }
 
 # Rex: the rex and sshd features (features.json) run a Rex server in the
