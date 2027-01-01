@@ -24,6 +24,9 @@
 #
 # Agent skills: the agent-skills feature clones DC_SKILLS_REPO in the container. Never mount the
 # host's own clone, for the same reason: Claude on the host follows those files too.
+#
+# docker exec: the container's PATH can start with a folder that its user can write to, and these
+# commands can run as root. So call /bin/sh, and set PATH where root runs programs by name.
 
 DC_REPO_DIR=${${(%):-%x}:A:h}
 # What containers clone. Set it to use a fork, or a git bundle inside the container.
@@ -101,7 +104,7 @@ _dc_ssh_agent() {
   id=$(jq -r '.containerId // empty' <<<"$1" 2>/dev/null)
   user=$(jq -r '.remoteUser // empty' <<<"$1" 2>/dev/null)
   [[ -n $id && -n $user ]] || return 0
-  docker exec -u "$user" -e "SSH_AUTH_SOCK=$DC_SSH_SOCK" -e "AGENT_SKILLS_REPO=$DC_SKILLS_REPO" "$id" sh -c '
+  docker exec -u "$user" -e "SSH_AUTH_SOCK=$DC_SSH_SOCK" -e "AGENT_SKILLS_REPO=$DC_SKILLS_REPO" "$id" /bin/sh -c '
     [ -S "$SSH_AUTH_SOCK" ] && [ ! -w "$SSH_AUTH_SOCK" ] || exit 0
     sudo -n chown "$(id -u)" "$SSH_AUTH_SOCK" || exit 1
     ! command -v agent-skills-update >/dev/null || agent-skills-update' ||
@@ -125,11 +128,12 @@ _dc_rex_register() {
     return 0
   fi
   # Projects whose features were overridden may lack rex or sshd: nothing to do.
-  docker exec "$id" sh -c 'command -v rex && test -x /usr/sbin/sshd' >/dev/null 2>&1 || return 0
+  docker exec "$id" /bin/sh -c 'command -v rex && test -x /usr/sbin/sshd' >/dev/null 2>&1 || return 0
   folder=$(docker inspect --format '{{ index .Config.Labels "devcontainer.local_folder" }}' "$id") || return 0
   name=${${${folder:t}:l}//[^a-z0-9-]/-}
   endpoint="ssh://$user@dc-${id:0:12}"
-  ssh-add -L 2>/dev/null | awk '/^ssh-/ {print $1, $2}' | docker exec -i -u "$user" "$id" sh -c '
+  ssh-add -L 2>/dev/null | awk '/^ssh-/ {print $1, $2}' | docker exec -i -u "$user" "$id" /bin/sh -c '
+    PATH=/usr/sbin:/usr/bin:/sbin:/bin
     umask 077; mkdir -p ~/.ssh; touch ~/.ssh/authorized_keys
     while IFS= read -r key; do
       grep -qxF "$key" ~/.ssh/authorized_keys || printf "%s\n" "$key" >> ~/.ssh/authorized_keys
