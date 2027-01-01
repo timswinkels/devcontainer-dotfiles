@@ -153,7 +153,7 @@ alias dc-exec='devcontainer exec --remote-env "SSH_AUTH_SOCK=$DC_SSH_SOCK"'
 alias dc='devcontainer exec --remote-env "SSH_AUTH_SOCK=$DC_SSH_SOCK" zsh'
 
 dc-stop() {
-  local projects
+  local projects p
   projects=$(docker ps -aq --filter "label=devcontainer.local_folder" \
     | xargs -r docker inspect --format '{{ index .Config.Labels "com.docker.compose.project" }}' 2>/dev/null \
     | sort -u | grep -v '^$')
@@ -164,7 +164,7 @@ dc-stop() {
 }
 
 dc-rm() {
-  local projects
+  local projects p
   projects=$(docker ps -aq --filter "label=devcontainer.local_folder" \
     | xargs -r docker inspect --format '{{ index .Config.Labels "com.docker.compose.project" }}' 2>/dev/null \
     | sort -u | grep -v '^$')
