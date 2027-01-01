@@ -70,8 +70,7 @@ dc-up() {
     # Not when an existing container did not start
     local id=$(jq -r '.containerId // empty' <<<"$result" 2>/dev/null)
     [[ $(docker inspect --format '{{.State.Running}}' "$id" 2>/dev/null) == true ]] && _dc_sshd_local "$result"
-    # A container keeps a 'done' mark for these commands, also when they failed. After any other error,
-    # running dc-up again is enough.
+    # A container keeps a 'done' mark for these commands, also when they failed. Other errors need no new one.
     if [[ $(jq -r '.description // empty' <<<"$result" 2>/dev/null) == *(onCreate|updateContent|postCreate|postStart)Command* ]]; then
       print -u2 "dc-up: setup is not finished, and the next dc-up may skip the step that failed."
       _dc_say_recreate
