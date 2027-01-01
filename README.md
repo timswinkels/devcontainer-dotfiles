@@ -79,6 +79,8 @@ This usually brings back the same versions of the tools, because Docker reuses t
 dc-up --remove-existing-container --build-no-cache
 ```
 
+Most features ask GitHub for the newest release without logging in. GitHub allows 60 such calls an hour for each IP address, and a build without cache makes about 10. Over the limit, a build that makes these calls fails, also on a first `dc-up`, often with an unclear error such as `gzip: stdin: not in gzip format`. Wait an hour and try again. With `--remove-existing-container`, the old container is already gone by then.
+
 **Recreating deletes everything that exists only in the container**, such as commits you haven't pushed in a repo that you cloned there.
 
 If `dc-up` says that the setup is not finished, fix the cause and run the same command with `--remove-existing-container` added at the end. Without that option, `dc-up` may skip the step that failed and still report success. If only `postStartCommand` failed, you can keep the container: run `docker stop <container>` and then `dc-up` again.
