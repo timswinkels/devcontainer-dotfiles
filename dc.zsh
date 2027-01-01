@@ -51,12 +51,14 @@ dc-up() {
   [[ -n $name ]] && settings+=(--remote-env "DC_GIT_NAME=$name")
   [[ -n $email ]] && settings+=(--remote-env "DC_GIT_EMAIL=$email")
   [[ -n $DC_SKILLS_REPO ]] && settings+=(--remote-env "AGENT_SKILLS_REPO=$DC_SKILLS_REPO")
+  local features
+  features=$(jq -ce . "$DC_REPO_DIR/features.json") || { print -u2 "dc-up: can't read features.json, or it is not valid JSON"; return 1; }
   local result
   result=$(devcontainer up \
     --dotfiles-repository "$DC_REPO_URL" \
     --dotfiles-target-path '~/devcontainer-dotfiles' \
     --dotfiles-install-command install.sh \
-    --additional-features "$(jq -c . "$DC_REPO_DIR/features.json")" \
+    --additional-features "$features" \
     "${mounts[@]}" \
     --remote-env "SSH_AUTH_SOCK=$DC_SSH_SOCK" \
     "${settings[@]}" \
