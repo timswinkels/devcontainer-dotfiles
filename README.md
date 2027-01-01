@@ -105,7 +105,7 @@ source ~/devcontainer-dotfiles/dc.zsh
 - Includes `git/gitconfig` at the top of the container's own `~/.gitconfig`. The git settings of the project stay, and they override the shared ones.
 - Sets your git name and email, and adds the host keys of github.com and gitlab.com to `known_hosts`.
 - Adds a small block to the container's `~/.zshrc`: the timezone of your computer, a few aliases, the ssh-agent and zoxide. The timezone is only set when the container is created. With zoxide, `cd` also jumps to folders you visited before. `dc-up` looks for this block and warns when it is missing, because then `install.sh` did not run or did not finish.
-- Installs the Neovim plugins, in the versions of `nvim/lazy-lock.json`. Neovim still adds language parsers and tools the first time you open a file.
+- Installs the Neovim plugins, in the versions of `nvim/lazy-lock.json`. Neovim still adds language parsers and tools the first time you open a file. Many of these tools, such as prettier and the TypeScript server, install through npm, so they need Node with npm in the container.
 
 ## Agent skills
 
