@@ -24,6 +24,12 @@ If your image has no zsh, `dc` stops with `zsh: executable file not found`. To i
 }
 ```
 
+Some Debian 13 images from Docker Hub, such as `python:3.13`, need one more line, or the build stops with `has no installation candidate`. Their package lists are incomplete, and `common-utils` renews them when it runs first:
+
+```json
+"overrideFeatureInstallOrder": ["ghcr.io/devcontainers/features/common-utils"]
+```
+
 ## Quick start
 
 ```sh
@@ -235,4 +241,4 @@ Check that the number of commits it reports is not 0: gitleaks also says "no lea
 
 If a secret does get published, revoke it first. Rewriting history is not enough, because GitHub keeps serving the old commits to anyone who has their ID.
 
-GitHub Actions tests every pull request and every push to `main`: `test/dc-up.sh` runs `dc-up` on the two example projects in `test/` and checks the tools, the Python version and the SSH port. A run can fail because GitHub's [limit for calls without logging in](#commands) is used up; rerun the failed job later.
+GitHub Actions tests every pull request and every push to `main`: `test/dc-up.sh` runs `dc-up` on the two example projects in `test/` and checks the tools, the Python version, the git settings and the SSH port. A run can fail because GitHub's [limit for calls without logging in](#commands) is used up; rerun the failed job later.
