@@ -64,7 +64,8 @@ same "sshd's password login" "$(inside sudo /usr/sbin/sshd -T | awk '$1 == "pass
 if [ "$project" = python ]; then network=yes ff=true; else network=no ff=only; fi
 same "sshd on the container's network address" \
     "$(inside bash -c '(: <"/dev/tcp/$(hostname -i)/2222") 2>/dev/null && echo yes || echo no')" "$network"
-same "git's pull.ff" "$(inside git config --global --includes pull.ff)" "$ff"
+# In a git worktree, .git points to a folder that the container doesn't have. So run git outside the project.
+same "git's pull.ff" "$(inside git -C / config --global --includes pull.ff)" "$ff"
 
 if [ ${#failures[@]} -gt 0 ]; then
     printf 'FAIL: %s\n' "${failures[@]}" >&2
