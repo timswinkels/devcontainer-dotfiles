@@ -64,7 +64,7 @@ dc-up --remove-existing-container
 
 ## What dc-up adds
 
-**Tools**, as the dev container features listed in `features.json`. Edit that file to change them. The install scripts of most are pinned to an exact build; `devcontainer features info manifest <feature>:1` shows the current one. `python`, `sshd`, `rex`, `neovim` and `agent-skills` follow major version 1. The tools themselves are the newest release at the moment the image is built.
+**Tools**, as the dev container features listed in `features.json`. Edit that file to change them. The install scripts of most are pinned to an exact build; `devcontainer features info manifest <feature>:1` shows the current one. `sshd`, `rex`, `neovim` and `agent-skills` follow major version 1. The tools themselves are the newest release at the moment the image is built, except the apt packages, which come in the distro's version. Those are a C compiler and `python3` for Neovim; the project's own Python stays first on the path.
 
 **Config**, by cloning this repo from GitHub inside the container and running `install.sh`. **Changes you haven't pushed are not included**, and neither are other branches than the default one. Edits to `dc.zsh`, `features.json` and `ssh_config` do work without pushing, because those are read from your own clone.
 
